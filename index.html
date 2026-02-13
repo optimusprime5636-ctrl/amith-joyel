@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>Clear Voice Flappy Bird</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #4ec0ca; font-family: 'Arial', sans-serif; }
+        canvas { display: block; margin: auto; }
+        #uiOverlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
+            background: rgba(0,0,0,0.6); z-index: 10;
+        }
+        .menu-card {
+            background: white; padding: 30px; border-radius: 20px;
+            text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            width: 280px;
+        }
+        .btn-container { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+        button {
+            padding: 15px 20px; font-size: 16px; font-weight: bold;
+            border: none; border-radius: 10px; cursor: pointer;
+        }
+        #joyelBtn { background: #f1c40f; color: black; }
+        #amithBtn { background: #3498db; color: white; }
+        #restartBtn { background: #2ecc71; color: white; width: 100%; margin-top: 15px; }
+        #scoreBoard { 
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            color: white; font-size: 40px; font-weight: bold; text-shadow: 2px 2px #000;
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="scoreBoard">0</div>
+
+    <div id="uiOverlay">
+        <div id="selectionMenu" class="menu-card">
+            <h1>CHOOSE PLAYER</h1>
+            <div class="btn-container">
+                <button id="joyelBtn">🐤 JOYEL</button>
+                <button id="amithBtn">🐦 AMITH</button>
+            </div>
+        </div>
+
+        <div id="restartScreen" class="menu-card" style="display: none;">
+            <h1 style="color: #e74c3c;">GAME OVER</h1>
+            <p id="finalScoreText" style="font-size: 20px;">Score: 0</p>
+            <button id="restartBtn">TRY AGAIN</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const uiOverlay = document.getElementById("uiOverlay");
+        const selectionMenu = document.getElementById("selectionMenu");
+        const restartScreen = document.getElementById("restartScreen");
+        const scoreElement = document.getElementById("scoreBoard");
+
+        canvas.width = window.innerWidth > 400 ? 400 : window.innerWidth;
+        canvas.height = window.innerHeight > 600 ? 600 : window.innerHeight;
+
+        let bird = { x: 50, y: 150, size: 35, gravity: 0.5, lift: -8, velocity: 0 };
+        let pipes = [];
+        let frame = 0;
+        let score = 0;
+        let gameActive = false;
+        let currentEmoji = "🐤"; 
+        let jumpSoundText = "";
+        let loseSoundText = "";
+
+        // --- Optimized Clear Voice Function ---
+        function speak(text, force = false) {
+            // സ്പീക്കിംഗ് ചെക്ക് (ലാഗ് കുറയ്ക്കാൻ)
+            if (window.speechSynthesis.speaking && !force) return; 
+
+            window.speechSynthesis.cancel(); 
+            const utterance = new SpeechSynthesisUtterance(text);
+            const voices = window.speechSynthesis.getVoices();
+            
+            // കൂടുതൽ ക്ലിയർ ആയ പുരുഷ ശബ്ദം തിരഞ്ഞെടുക്കുന്നു
+            const maleVoice = voices.find(v => v.name.includes('Male') || v.name.includes('David') || v.name.includes('Google US English'));
+            
+            if (maleVoice) utterance.voice = maleVoice;
+
+            utterance.pitch = 0.6; // അല്പം കൂട്ടി (ക്ലിയർ ആവാൻ)
+            utterance.rate = 0.8;  // വേഗത ക്രമീകരിച്ചു
+            utterance.volume = 1.0;
+            
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // വോയിസ് പ്രോപ്പർട്ടി ലോഡിങ്
+        window.speechSynthesis.onvoiceschanged = () => { window.speechSynthesis.getVoices(); };
+
+        // സ്പേസ് നൽകുന്നത് വഴി വോയിസ് കൂടുതൽ വ്യക്തമായി വായിക്കും
+        document.getElementById("joyelBtn").onclick = () => startGame("🐤", "Shiboo", "Joyel umfi");
+        document.getElementById("amithBtn").onclick = () => startGame("🐦", "Joshyy", "Chelanthyy Joshyy");
+        
+        document.getElementById("restartBtn").onclick = () => {
+            restartScreen.style.display = "none";
+            selectionMenu.style.display = "block";
+        };
+
+        function startGame(emoji, jumpSound, loseSound) {
+            currentEmoji = emoji;
+            jumpSoundText = jumpSound;
+            loseSoundText = loseSound;
+            uiOverlay.style.display = "none";
+            resetGame();
+            gameActive = true;
+        }
+
+        function jump() {
+            if (!gameActive) return;
+            bird.velocity = bird.lift;
+            speak(jumpSoundText); 
+        }
+
+        window.onmousedown = (e) => { if(gameActive) jump(); };
+        window.ontouchstart = (e) => { if(gameActive) { e.preventDefault(); jump(); } };
+
+        function handleLose() {
+            gameActive = false;
+            speak(loseSoundText, true); // കളി തോൽക്കുമ്പോൾ കൃത്യമായി പറയുന്നു
+            
+            document.getElementById("finalScoreText").innerText = "Score: " + score;
+            uiOverlay.style.display = "flex";
+            selectionMenu.style.display = "none";
+            restartScreen.style.display = "block";
+        }
+
+        function resetGame() {
+            bird.y = 150;
+            bird.velocity = 0;
+            pipes = [];
+            score = 0;
+            frame = 0;
+            scoreElement.innerText = score;
+        }
+
+        function update() {
+            if (!gameActive) return;
+            bird.velocity += bird.gravity;
+            bird.y += bird.velocity;
+
+            if (frame % 100 === 0) {
+                let gap = 170;
+                let pipeTop = Math.random() * (canvas.height / 2);
+                pipes.push({ x: canvas.width, top: pipeTop, bottom: canvas.height - pipeTop - gap });
+            }
+
+            for (let i = pipes.length - 1; i >= 0; i--) {
+                pipes[i].x -= 2.5;
+                if (bird.x < pipes[i].x + 50 && bird.x + 30 > pipes[i].x &&
+                    (bird.y - 20 < pipes[i].top || bird.y + 10 > canvas.height - pipes[i].bottom)) {
+                    handleLose();
+                }
+                if (pipes[i].x + 50 < 0) { pipes.splice(i, 1); score++; scoreElement.innerText = score; }
+            }
+            if (bird.y > canvas.height || bird.y < 0) handleLose();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.font = bird.size + "px Arial";
+            ctx.fillText(currentEmoji, bird.x, bird.y);
+            ctx.fillStyle = "#2ecc71";
+            pipes.forEach(p => {
+                ctx.fillRect(p.x, 0, 50, p.top);
+                ctx.fillRect(p.x, canvas.height - p.bottom, 50, p.bottom);
+            });
+            if(gameActive) frame++;
+            update();
+            requestAnimationFrame(draw);
+        }
+        draw();
+    </script>
+</body>
+</html>
